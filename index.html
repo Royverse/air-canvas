@@ -3,26 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Air Canvas | Hand-Drawn 3D Art</title>
-  <meta name="description" content="Draw in mid-air with your hands. Air Canvas uses AI hand tracking to let you paint on a digital canvas using only gestures.">
+  <title>Air Canvas | A notepad you can write on in the air</title>
+  <meta name="description" content="A notepad for your hands. Pinch to write in the air in front of your camera, or draw with a mouse, finger or stylus. The camera picture stays on your device.">
 
-  <!-- MediaPipe -->
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+  <meta name="theme-color" content="#f6f3fb">
 
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script src="/sig-favicon.js?v=28de3e4442" data-sig-motif="trail" data-sig-accent="#7F77DD" defer></script>
-  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="/src/style.css">
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "Air Canvas AI",
-    "description": "Draw in mid-air with your hands using AI hand tracking and gesture detection.",
+    "name": "Air Canvas",
+    "description": "A notepad you can write on in the air with hand tracking, or with a mouse, finger or stylus.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "All modern browsers",
     "author": {
@@ -188,7 +185,7 @@
       }
     </style>
 
-    <div id="app-preloader" class="app-preloader" role="status" aria-live="polite" aria-label="Loading AIR CANVAS AI">
+    <div id="app-preloader" class="app-preloader" role="status" aria-live="polite" aria-label="Loading Air Canvas">
       <div class="preloader-backdrop"></div>
       <div class="preloader-modal">
         <div class="preloader-icon-wrap">
@@ -196,8 +193,8 @@
           <div class="preloader-aura"></div>
         </div>
         <div class="preloader-text-group">
-          <h1 class="preloader-title">AIR CANVAS AI</h1>
-          <p class="preloader-subtitle">Vision-Guided Neural Painting</p>
+          <p class="preloader-title">Air Canvas</p>
+          <p class="preloader-subtitle">A notepad in the air</p>
         </div>
         <div class="preloader-meter-bar">
           <div class="preloader-meter-fill"></div>
@@ -232,184 +229,106 @@
     </script>
 
   <div id="app">
-
-    <!-- ══ HEADER ══════════════════════════════════════════ -->
-    <header class="app-header">
-      <div class="header-content">
-        <div class="logo-area">
-          <h1>Air Canvas</h1>
-          <div id="statusPill" class="status-pill initializing">Initializing…</div>
-        </div>
-        <p class="instruction hide-mobile">Pinch to draw &nbsp;·&nbsp; Open hand to hover &nbsp;·&nbsp; Five fingers to pause</p>
-      </div>
-
-      <div class="header-actions">
-        <div class="tool-group actions">
-          <button class="btn icon-btn" id="undoBtn" disabled title="Undo (Ctrl+Z)" aria-label="Undo canvas action">
-            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
-          </button>
-          <button class="btn icon-btn" id="redoBtn" disabled title="Redo (Ctrl+Y)" aria-label="Redo canvas action">
-            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
-          </button>
-
-          <button class="btn primary" id="saveBtn" aria-label="Save canvas drawing as PNG">
-            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-            <span class="hide-mobile">Save</span>
-          </button>
-
-          <button class="btn danger" id="clearBtn" aria-label="Clear canvas drawing">
-            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-            <span class="hide-mobile">Delete</span>
-          </button>
-        </div>
-
-        <a href="https://github.com/Royverse/air-canvas" target="_blank" rel="noopener noreferrer" class="btn icon-btn github-btn" title="View Source on GitHub" aria-label="View source code on GitHub">
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
-        </a>
+    <header class="bar">
+      <h1>Air Canvas</h1>
+      <p id="status" class="status" hidden></p>
+      <div class="group" role="group" aria-label="Page actions">
+        <button type="button" class="tool" id="undoBtn" data-air disabled title="Undo (Ctrl+Z)" aria-label="Undo">
+          <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button type="button" class="tool" id="redoBtn" data-air disabled title="Redo (Ctrl+Y)" aria-label="Redo">
+          <svg viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+        <button type="button" class="tool" id="clearBtn" data-air="pinch" title="Clear the page (Delete)" aria-label="Clear the page">
+          <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+        <button type="button" class="tool" id="saveBtn" data-air="pinch" title="Save as a picture (Ctrl+S)" aria-label="Save as a picture">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+        </button>
+        <button type="button" class="tool" id="helpBtn" data-air="pinch" title="Help (?)" aria-label="Help and options">
+          <svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.9v.6"/><path d="M12 18v.01"/></svg>
+        </button>
       </div>
     </header>
 
-    <!-- ══ MAIN ══════════════════════════════════════════── -->
-    <main class="app-main">
-      <div class="main-content">
-
-        <!-- Canvas Stage -->
-        <div class="layer-stack" id="canvasWrapper">
-          <canvas id="baseCanvas" width="800" height="600"></canvas>
-          <div id="cursorDot"></div>
-        </div>
-
-        <!-- Toolbar -->
-        <div class="toolbar">
-          <div class="toolbar-scroll">
-
-            <!-- Color Swatches -->
-            <div class="tool-group colors">
-              <button type="button" class="swatch active" style="background:#3b82f6" data-color="#3b82f6" data-mode="draw" title="Blue" aria-label="Select Blue color"></button>
-              <button type="button" class="swatch" style="background:#ef4444" data-color="#ef4444" data-mode="draw" title="Red" aria-label="Select Red color"></button>
-              <button type="button" class="swatch" style="background:#10b981" data-color="#10b981" data-mode="draw" title="Green" aria-label="Select Green color"></button>
-              <button type="button" class="swatch" style="background:#f59e0b" data-color="#f59e0b" data-mode="draw" title="Amber" aria-label="Select Amber color"></button>
-              <button type="button" class="swatch" style="background:#a78bfa" data-color="#a78bfa" data-mode="draw" title="Violet" aria-label="Select Violet color"></button>
-              <button type="button" class="swatch" style="background:#1e293b" data-color="#1e293b" data-mode="draw" title="Ink" aria-label="Select Ink color"></button>
-              <button type="button" class="swatch" style="background:#C9B59C" data-color="#C9B59C" data-mode="draw" title="Sand" aria-label="Select Sand color"></button>
-
-              <div class="divider"></div>
-
-              <!-- Eraser -->
-              <button type="button" class="swatch eraser" data-color="erase" data-mode="erase" title="Eraser" aria-label="Eraser tool">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21Z"/><path d="m22 21H7"/><path d="m5 11 9 9"/></svg>
-              </button>
-            </div>
-
-            <!-- Settings -->
-            <div class="tool-group settings">
-              <div class="setting-item">
-                <span class="label">Size</span>
-                <input type="range" id="brushSize" min="2" max="80" value="8" step="1">
-                <span id="sizeVal" class="value">8</span>
-              </div>
-
-              <div class="setting-item">
-                <span class="label">Pressure</span>
-                <label class="toggle">
-                  <input type="checkbox" id="pressureToggle" checked>
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-          </div>
-        </div>
+    <main class="stage" id="stage">
+      <div class="sheet" id="sheet">
+        <canvas id="paperLayer" aria-hidden="true"></canvas>
+        <canvas id="inkLayer" role="img" aria-label="Your page"></canvas>
+        <canvas id="wetLayer" aria-hidden="true"></canvas>
       </div>
 
-      <!-- ══ SIDEBAR ════════════════════════════════════════ -->
-      <aside class="sidebar" id="sidebar">
-        <div class="tabs-header">
-          <button class="tab-btn active" data-tab="monitors">Monitors</button>
-          <button class="tab-btn" data-tab="stats">System</button>
-          <button class="tab-btn" data-tab="help">Guide</button>
+      <section class="welcome" id="welcome" aria-labelledby="welcomeTitle" hidden>
+        <h2 id="welcomeTitle">Write in the air</h2>
+        <p>Pinch your thumb and finger together to write. Open them to move. The camera picture stays on your device.</p>
+        <div class="choices">
+          <button type="button" class="main" id="welcomeHand">Use my hand</button>
+          <button type="button" class="plain" id="welcomeDraw">Mouse, touch or stylus</button>
         </div>
+      </section>
 
-        <div class="tabs-content">
-
-          <!-- Monitors Tab -->
-          <div class="tab-pane active" id="tab-monitors">
-            <div class="monitor-card">
-              <div class="card-header">
-                <span class="dot green"></span>
-                <h2>AI Skeleton</h2>
-              </div>
-              <div class="monitor-screen">
-                <canvas id="outputCanvas" width="320" height="240"></canvas>
-              </div>
-            </div>
-
-            <div class="monitor-card">
-              <div class="card-header">
-                <span class="dot blue"></span>
-                <h2>Live Feed</h2>
-              </div>
-              <div class="monitor-screen">
-                <video id="inputVideo" playsinline autoplay muted></video>
-              </div>
-            </div>
-          </div>
-
-          <!-- Stats Tab -->
-          <div class="tab-pane" id="tab-stats">
-            <div class="stats-grid">
-              <div class="stat-item">
-                <span class="stat-label">Position</span>
-                <span class="stat-value"><span id="dbgX">—</span>, <span id="dbgY">—</span></span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Pinch Dist.</span>
-                <span id="dbgDist" class="stat-value">—</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Tracking</span>
-                <span id="dbgConf" class="stat-value">—</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Pressure</span>
-                <span id="dbgPres" class="stat-value">—</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">History</span>
-                <span id="dbgUndo" class="stat-value">0</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Guide Tab -->
-          <div class="tab-pane" id="tab-help">
-            <div class="gesture-legend">
-              <h3>Gesture Guide</h3>
-              <ul>
-                <li><span class="icon">✌️</span> <strong>Hover &mdash; Two fingers up</strong></li>
-                <li><span class="icon">🤏</span> <strong>Pinch &mdash; Draw a stroke</strong></li>
-                <li><span class="icon">✋</span> <strong>Open hand &mdash; Pause</strong></li>
-              </ul>
-            </div>
-          </div>
-
-        </div>
-      </aside>
+      <figure class="mirror" id="mirror" hidden>
+        <video id="video" playsinline muted></video>
+        <canvas id="bones" aria-hidden="true"></canvas>
+      </figure>
     </main>
+
+    <footer class="dock">
+      <div class="group inks" id="inks" role="group" aria-label="Pen">
+        <button type="button" class="ink" data-air data-color="#1e293b" title="Ink (1)" aria-label="Select Ink color"></button>
+        <button type="button" class="ink" data-air data-color="#3b82f6" title="Blue (2)" aria-label="Select Blue color"></button>
+        <button type="button" class="ink" data-air data-color="#7f77dd" title="Violet (3)" aria-label="Select Violet color"></button>
+        <button type="button" class="ink" data-air data-color="#10b981" title="Green (4)" aria-label="Select Green color"></button>
+        <button type="button" class="ink" data-air data-color="#f59e0b" title="Amber (5)" aria-label="Select Amber color"></button>
+        <button type="button" class="ink" data-air data-color="#ef4444" title="Red (6)" aria-label="Select Red color"></button>
+        <button type="button" class="ink" data-air data-color="#c9b59c" title="Sand (7)" aria-label="Select Sand color"></button>
+        <button type="button" class="ink rubber" data-air data-erase title="Eraser (E)" aria-label="Eraser">
+          <svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+        </button>
+      </div>
+      <div class="group">
+        <label class="size" title="Pen size ([ and ])">
+          <span class="dot" id="sizeDot"></span>
+          <input type="range" id="size" data-air min="2" max="60" value="6" aria-label="Pen size">
+        </label>
+        <button type="button" class="tool" id="paperBtn" data-air title="Paper (G)" aria-label="Paper: plain">
+          <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path class="rule-h" d="M4 9h16M4 15h16"/><path class="rule-v" d="M9.3 3v18M14.7 3v18"/></svg>
+        </button>
+        <div class="pages" role="group" aria-label="Pages">
+          <button type="button" class="tool" id="prevBtn" data-air title="Previous page" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+          <span id="pageNo" aria-live="polite">1</span>
+          <button type="button" class="tool" id="nextBtn" data-air title="Next page" aria-label="Next page"><svg viewBox="0 0 24 24"><path class="next" d="m9 5 7 7-7 7"/><path class="new" d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <button type="button" class="camera" id="cameraBtn" data-air="pinch" aria-pressed="false" title="Write with your hand (H)">
+          <svg viewBox="0 0 24 24"><path d="M7 12V5.500a1.500 1.500 0 0 1 3 0V11m0-.5v-6a1.500 1.500 0 0 1 3 0V11m0-.5v-5a1.500 1.500 0 0 1 3 0V12m0-1.500v-2a1.500 1.500 0 0 1 3 0V15a7 7 0 0 1-7 7h-1.200a6 6 0 0 1-4.600-2.200L3.300 15.600a1.600 1.600 0 0 1 2.400-2.100L7 14.800"/></svg>
+          <span id="cameraLabel">Use my hand</span>
+        </button>
+      </div>
+    </footer>
   </div>
 
+  <div class="cursor" id="cursor" aria-hidden="true"></div>
+  <p class="unseen" id="announce" role="status"></p>
+
+  <dialog id="help" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">How it works</h2>
+    <dl>
+      <dt>Write</dt><dd>Pinch your thumb and index finger, or hold the space bar while you point.</dd>
+      <dt>Move</dt><dd>Open your fingers. You only need small movements: the middle of the camera picture covers the whole page.</dd>
+      <dt>Press a button</dt><dd>Point at it and pinch, or rest on it for a second.</dd>
+      <dt>Best results</dt><dd>Sit about an arm’s length away, with light on your hand and not behind you. Larger letters read better.</dd>
+      <dt>Without a camera</dt><dd>Draw with a mouse, finger or stylus.</dd>
+    </dl>
+    <label class="check"><input type="checkbox" id="vary" checked> Thinner lines when moving fast</label>
+    <label class="check"><input type="checkbox" id="showMirror" checked> Show the camera picture</label>
+    <p class="small">Pages are saved in this browser. The camera picture is read on your device and never sent or stored.</p>
+    <p class="small" id="readout" hidden></p>
+    <div class="choices">
+      <button type="button" class="main" id="helpClose">Close</button>
+      <a class="plain" href="https://github.com/Royverse/air-canvas" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+    </div>
+  </dialog>
+
   <script type="module" src="/src/main.js"></script>
-  <script>
-    // Tab switching
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tab = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(`tab-${tab}`).classList.add('active');
-      });
-    });
-  </script>
 </body>
 </html>
