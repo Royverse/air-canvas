@@ -32,6 +32,14 @@ export class Notebook {
     if (stroke.points.length) this.#do({ add: { ...stroke, points: thinPoints(stroke.points) } });
   }
 
+  /** Swaps the last stroke for its tidied shape. Undo gives the hand-drawn one back. */
+  tidy(shape) {
+    const { strokes } = this.page;
+    if (!strokes.length) return false;
+    this.#do({ swap: { from: strokes[strokes.length - 1], to: { ...shape, shape: true, points: thinPoints(shape.points) } } });
+    return true;
+  }
+
   /** Empties the page. Undo brings it all back. */
   clear() {
     if (this.isEmpty) return false;
@@ -43,6 +51,7 @@ export class Notebook {
     const change = this.page.undo.pop();
     if (!change) return false;
     if (change.clear) this.page.strokes = change.clear;
+    else if (change.swap) this.page.strokes = [...this.page.strokes.slice(0, -1), change.swap.from];
     else this.page.strokes = this.page.strokes.slice(0, -1);
     this.page.redo.push(change);
     return true;
@@ -93,7 +102,7 @@ export class Notebook {
       v: 1,
       at: this.at,
       pages: this.pages.map(({ w, h, paper, strokes }) => ({
-        w, h, paper, s: strokes.map((s) => ({ c: s.color, z: s.size, ...(s.erase && { e: 1 }), p: pack(s.points) })),
+        w, h, paper, s: strokes.map((s) => ({ c: s.color, z: s.size, ...(s.erase && { e: 1 }), ...(s.shape && { k: 1 }), p: pack(s.points) })),
       })),
     };
   }
@@ -107,7 +116,7 @@ export class Notebook {
       const page = newPage(p.w, p.h, PAPERS.includes(p.paper) ? p.paper : 'plain');
       for (const s of Array.isArray(p.s) ? p.s : []) {
         if (!Array.isArray(s?.p) || s.p.length < 3 || !s.p.every(Number.isFinite)) continue;
-        const stroke = { color: String(s.c), size: Number(s.z) || 4, erase: Boolean(s.e), points: unpack(s.p) };
+        const stroke = { color: String(s.c), size: Number(s.z) || 4, erase: Boolean(s.e), ...(s.k && { shape: true }), points: unpack(s.p) };
         page.strokes.push(stroke);
         page.undo.push({ add: stroke }); // so undo still works after a visit
       }
@@ -122,7 +131,9 @@ export class Notebook {
 }
 
 function apply(page, change) {
-  page.strokes = change.clear ? [] : [...page.strokes, change.add];
+  if (change.clear) page.strokes = [];
+  else if (change.swap) page.strokes = [...page.strokes.slice(0, -1), change.swap.to];
+  else page.strokes = [...page.strokes, change.add];
 }
 
 function pack(points) {

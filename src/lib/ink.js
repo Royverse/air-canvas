@@ -69,7 +69,57 @@ export function thinPoints(points, tolerance = 0.15, gap = 6) {
   return out;
 }
 
-/** Draws a stroke. Curves run through the middle of each pair of points. */
+/**
+ * Runs a smooth curve (Catmull-Rom) through the points and samples it every
+ * `step` units or less, with the width carried along. Returns [x, y, w, along].
+ */
+export function sampleCurve(points, step = 1.2) {
+  const n = points.length;
+  if (n < 2) return points.map((p) => [p[0], p[1], p[2], 0]);
+  const out = [];
+  let along = 0;
+  let prev = null;
+  const push = (x, y, w) => {
+    if (prev) along += Math.hypot(x - prev[0], y - prev[1]);
+    prev = [x, y, w, along];
+    out.push(prev);
+  };
+  for (let i = 0; i < n - 1; i += 1) {
+    const a = points[i - 1] ?? points[i];
+    const b = points[i];
+    const c = points[i + 1];
+    const d = points[i + 2] ?? c;
+    const len = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const parts = Math.max(1, Math.ceil(len / step));
+    for (let k = 0; k < parts; k += 1) {
+      const t = k / parts;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const cr = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3);
+      push(cr(0), cr(1), b[2] + (c[2] - b[2]) * t);
+    }
+  }
+  const last = points[n - 1];
+  push(last[0], last[1], last[2]);
+  return out;
+}
+
+/**
+ * How much of its width the pen has at `along` units into a stroke of `total`:
+ * a pen meets the paper and leaves it a little thinner than it writes.
+ */
+export function taper(along, total, size) {
+  const reach = Math.min(total / 3, size * 2.2 + 6);
+  if (reach <= 0) return 1;
+  const ease = (u) => 0.42 + 0.58 * Math.sin((Math.min(1, u) * Math.PI) / 2);
+  return Math.min(ease(along / reach), ease((total - along) / (reach * 0.8)));
+}
+
+/**
+ * Draws a stroke as a run of short round-ended pieces along a smooth curve, so
+ * the width can change gently from one end to the other. Pieces of about the
+ * same width share a path, which keeps the number of draw calls small.
+ */
 export function drawStroke(ctx, stroke) {
   const { points } = stroke;
   if (!points.length) return;
@@ -83,22 +133,29 @@ export function drawStroke(ctx, stroke) {
     ctx.beginPath();
     ctx.arc(points[0][0], points[0][1], points[0][2] / 2, 0, Math.PI * 2);
     ctx.fill();
-  } else {
-    for (let i = 0; i < points.length; i += 1) drawPiece(ctx, points, i);
+    ctx.restore();
+    return;
+  }
+  // A tidied shape keeps its corners; anything written by hand is a curve.
+  const curve = stroke.shape ? sampleCurve(points.flatMap((p, i) => (i && i < points.length - 1 ? [p, p] : [p])), 2) : sampleCurve(points, 1.2);
+  const total = curve[curve.length - 1][3];
+  const shaped = !stroke.erase && !stroke.shape;
+  const width = (p) => (shaped ? p[2] * taper(p[3], total, stroke.size) : p[2]);
+  let w = width(curve[0]);
+  ctx.beginPath();
+  ctx.moveTo(curve[0][0], curve[0][1]);
+  for (let i = 1; i < curve.length; i += 1) {
+    const p = curve[i];
+    ctx.lineTo(p[0], p[1]);
+    const next = curve[i + 1] ? width(curve[i + 1]) : null;
+    if (next === null || Math.abs(next - w) > Math.max(0.12, w * 0.04)) {
+      ctx.lineWidth = w;
+      ctx.stroke();
+      if (next === null) break;
+      w = next;
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+    }
   }
   ctx.restore();
-}
-
-function drawPiece(ctx, pts, i) {
-  const p = pts[i];
-  const a = pts[i - 1];
-  const b = pts[i + 1];
-  ctx.beginPath();
-  ctx.lineWidth = p[2];
-  if (a) ctx.moveTo((a[0] + p[0]) / 2, (a[1] + p[1]) / 2);
-  else ctx.moveTo(p[0], p[1]);
-  if (a && b) ctx.quadraticCurveTo(p[0], p[1], (p[0] + b[0]) / 2, (p[1] + b[1]) / 2);
-  else if (b) ctx.lineTo((p[0] + b[0]) / 2, (p[1] + b[1]) / 2);
-  else ctx.lineTo(p[0], p[1]);
-  ctx.stroke();
 }

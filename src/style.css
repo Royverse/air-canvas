@@ -129,6 +129,7 @@ input[type='range'].aim { box-shadow: 0 0 0 3px rgba(127, 119, 221, 0.4); }
 
 .welcome {
   position: absolute;
+  bottom: 22px;
   max-width: 400px;
   width: calc(100% - 32px);
   padding: 26px;
@@ -152,6 +153,15 @@ h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 
 .mirror.off { opacity: 0; }
 .mirror video, .mirror canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .mirror video { transform: scaleX(-1); opacity: 0.85; }
+
+/* The demonstration on a first visit: a drawn hand, not a camera. */
+.mirror.demo { top: 12px; bottom: auto; background: linear-gradient(160deg, #2f2b3b, #24212d); transition: opacity 0.45s; }
+.mirror.demo.gone { opacity: 0; }
+.mirror figcaption { position: absolute; left: 8px; top: 7px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
+#demoLayer { transition: opacity 0.4s; }
+#demoLayer.gone { opacity: 0; }
+.cursor.resting::before { animation: rest 0.56s ease-out forwards; }
+@keyframes rest { from { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 0 0 0 rgba(127, 119, 221, 0.5); } to { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 0 0 14px rgba(127, 119, 221, 0); } }
 
 /* The tip of the air pen */
 
