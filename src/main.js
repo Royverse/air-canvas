@@ -11,6 +11,8 @@ import { HandLock } from './lib/lock.js';
 import { AirPen } from './lib/pen.js';
 import { Reach } from './lib/reach.js';
 import { advise, cameraProblem } from './lib/coach.js';
+import { recognize, morph } from './lib/shapes.js';
+import { playDemo } from './demo.js';
 
 const $ = (id) => document.getElementById(id);
 const BOOK_KEY = 'air-canvas:notebook';
@@ -18,6 +20,8 @@ const PREFS_KEY = 'air-canvas:prefs';
 const RUBBER = 3.5; // the eraser is this much wider than the pen
 const DWELL_MS = 1000;
 const MAGNET = 30; // how far from a button the hand can be and still have it
+const HOLD_MS = 560; // hold the pen still this long at the end of a shape to tidy it
+const MORPH_MS = 240;
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
@@ -26,7 +30,7 @@ const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 const stage = $('stage');
 const sheet = $('sheet');
-const prefs = { color: '#1e293b', size: 6, vary: true, mirror: true, hand: false, met: false, ...read(PREFS_KEY) };
+const prefs = { color: '#1e293b', size: 6, vary: true, tidy: true, mirror: true, hand: false, met: false, ...read(PREFS_KEY) };
 const book = Notebook.from(read(BOOK_KEY));
 const view = new PageView(sheet, { paper: $('paperLayer'), ink: $('inkLayer'), wet: $('wetLayer') });
 let erasing = false;
@@ -95,13 +99,53 @@ function setColor(color) { prefs.color = color; erasing = false; showPen(); save
 function setErasing(on) { erasing = on; showPen(); }
 function setSize(size) { prefs.size = Math.max(2, Math.min(60, Math.round(size))); showPen(); savePrefs(); }
 
-function commit(stroke) {
+function commit(stroke, shape = null) {
   if (!stroke.points.length) return;
   if (stroke.erase && book.isEmpty) { view.redraw(); return; }
   book.add(stroke);
-  view.settle(stroke);
+  if (shape) {
+    book.tidy(shapeStroke(stroke, shape.points));
+    view.redraw();
+    say(`${NAMES[shape.kind]}. Undo keeps the one you drew.`);
+  } else view.settle(stroke);
   hideWelcome();
   changed();
+}
+
+// ── Tidying: hold still at the end of a shape ──────────────────────────────
+
+const NAMES = { line: 'Straight line', circle: 'Circle', ellipse: 'Oval', rectangle: 'Rectangle', triangle: 'Triangle' };
+const shapeStroke = (like, points) => ({ color: like.color, size: like.size, erase: false, shape: true, points: points.map((p) => [p[0], p[1], like.size]) });
+
+/** Watches one stroke for the pen coming to rest. */
+class Rest {
+  constructor(radius) { this.radius = radius; this.at = null; }
+  /** True once the pen has stayed within `radius` for HOLD_MS. */
+  note(x, y, t) {
+    if (!this.at || Math.hypot(x - this.at.x, y - this.at.y) > this.radius) this.at = { x, y, t };
+    return t - this.at.t >= HOLD_MS;
+  }
+}
+
+/** Turns the stroke being written into its shape, if it is one. Returns the shape or null. */
+function tidyLive(holder) {
+  const { stroke } = holder.builder;
+  if (!prefs.tidy || stroke.erase || holder.shape) return null;
+  const shape = recognize(stroke.points);
+  holder.shape = shape ?? false; // don't keep trying the same stroke
+  if (!shape) return null;
+  const from = stroke.points;
+  const t0 = performance.now();
+  navigator.vibrate?.(8);
+  const frame = (now) => {
+    if (holder.done) return;
+    const k = Math.min(1, (now - t0) / MORPH_MS);
+    const e = 1 - (1 - k) ** 3;
+    view.live(shapeStroke(stroke, k < 1 ? morph(from, shape.points, e) : shape.points));
+    if (k < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return shape;
 }
 
 // ── Mouse, finger and stylus ───────────────────────────────────────────────
@@ -120,32 +164,63 @@ sheet.addEventListener('pointerdown', (e) => {
   sheet.setPointerCapture(e.pointerId);
   const wasErasing = erasing;
   if (e.button === 5) erasing = true; // the other end of the stylus
-  drawing = { id: e.pointerId, builder: newStroke() };
+  drawing = { id: e.pointerId, builder: newStroke(), rest: new Rest(5 / view.scale), shape: null };
   erasing = wasErasing;
   extend(e);
+  restLoop(drawing);
 });
+
+// Pointer events stop when the pen stops, so the rest is timed here.
+function restLoop(d) {
+  const tick = () => {
+    if (drawing !== d || d.shape !== null) return;
+    const last = d.builder.last;
+    if (last && d.rest.note(last.x, last.y, performance.now())) { tidyLive(d); return; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 sheet.addEventListener('pointermove', (e) => { if (drawing?.id === e.pointerId) extend(e); });
 for (const type of ['pointerup', 'pointercancel']) {
   sheet.addEventListener(type, (e) => {
     if (drawing?.id !== e.pointerId) return;
-    const { stroke } = drawing.builder;
+    const { builder, shape } = drawing;
+    drawing.done = true;
     drawing = null;
-    commit({ ...stroke, points: smoothPoints(stroke.points, 1) });
+    commit({ ...builder.stroke, points: smoothPoints(builder.stroke.points, 1) }, shape || null);
   });
 }
 function extend(e) {
+  if (drawing.shape) return; // tidied: the shape stays as it is until the pen lifts
   const all = e.type === 'pointermove' && e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  const { builder } = drawing;
   for (const p of all.length ? all : [e]) {
     if (p.pointerType === 'pen') stylusAt = p.timeStamp;
     const at = view.toPage(p.clientX, p.clientY);
-    drawing.builder.add(at.x, at.y, p.timeStamp, p.pointerType === 'pen' && p.pressure > 0 ? p.pressure : null);
+    builder.add(at.x, at.y, p.timeStamp, p.pointerType === 'pen' && p.pressure > 0 ? p.pressure : null);
+    if (drawing.shape === false && drawing.rest.at && Math.hypot(at.x - drawing.rest.at.x, at.y - drawing.rest.at.y) > 3 * drawing.rest.radius) {
+      drawing.shape = null; // moving on after a pause: it may still become a shape
+      restLoop(drawing);
+    }
   }
-  paintSoon(drawing.builder.stroke);
+  // Where the pen is about to be, so the ink keeps up with it. Shown, never kept.
+  const ahead = e.getPredictedEvents?.() ?? [];
+  const guess = ahead.slice(0, 2).map((p) => { const at = view.toPage(p.clientX, p.clientY); return [at.x, at.y, builder.stroke.points.at(-1)?.[2] ?? builder.stroke.size]; });
+  paintSoon(builder.stroke, guess);
 }
 
 let painting = null;
-function paintSoon(stroke) {
-  if (!painting) requestAnimationFrame(() => { const s = painting; painting = null; if (s === drawing?.builder.stroke || s === air.builder?.stroke) view.live(s); });
+let guessed = [];
+function paintSoon(stroke, guess = []) {
+  guessed = guess;
+  if (!painting) {
+    requestAnimationFrame(() => {
+      const s = painting;
+      painting = null;
+      if (s === drawing?.builder.stroke && !drawing.shape) view.live(guessed.length ? { ...s, points: [...s.points, ...guessed] } : s);
+      else if (s === air.builder?.stroke && !air.shape) view.live(s);
+    });
+  }
   painting = stroke;
 }
 
@@ -214,7 +289,10 @@ function setStatus(text, tone = 'info') {
   el.hidden = !text;
 }
 
+let stopDemo = null;
 function hideWelcome() {
+  stopDemo?.();
+  stopDemo = null;
   $('welcome').hidden = true;
   if (!prefs.met) { prefs.met = true; savePrefs(); }
 }
@@ -228,7 +306,7 @@ const reach = new Reach();
 const lock = new HandLock();
 const airPen = new AirPen();
 // What the pinch is doing: null, 'ink', 'press' (on a button) or 'slide' (the size).
-const air = { gesture: null, builder: null, used: 0, target: null, rested: 0, spent: null, t: 0, strokes: 0 };
+const air = { gesture: null, builder: null, used: 0, target: null, rested: 0, spent: null, t: 0, strokes: 0, rest: null, shape: null, done: false };
 const seen = { startedAt: 0, at: null, palm: 0.2, margin: null };
 let advice = { text: '', since: 0 };
 let spaceDown = false;
@@ -333,6 +411,9 @@ function startAir() {
     air.gesture = 'ink';
     air.builder = newStroke();
     air.used = 0;
+    air.rest = new Rest(11);
+    air.shape = null;
+    air.done = false;
   }
 }
 
@@ -342,7 +423,7 @@ function penMove(step) {
     const k = Math.max(0, Math.min(1, (reach.toScreen(step).x - b.left - 8) / (b.width - 16)));
     setSize(2 + 58 * k);
   }
-  if (air.gesture !== 'ink') return;
+  if (air.gesture !== 'ink' || air.shape) return;
   for (; air.used < airPen.points.length; air.used += 1) {
     const p = airPen.points[air.used];
     const s = reach.toScreen(p);
@@ -350,16 +431,22 @@ function penMove(step) {
     air.builder.add(at.x, at.y, p.t);
   }
   if (air.builder.stroke.points.length) paintSoon(air.builder.stroke);
+  if (step.state === 'down') {
+    const s = reach.toScreen(step);
+    if (air.shape === false && Math.hypot(s.x - air.rest.at.x, s.y - air.rest.at.y) > 3 * air.rest.radius) air.shape = null;
+    if (air.rest.note(s.x, s.y, air.t) && air.shape === null) tidyLive(air);
+  }
 }
 
 // The finished stroke is built again from the pen's own points, which by now
 // have lost the hook where the fingers opened.
 function finishAir(cancelled) {
-  const { gesture, builder } = air;
+  const { gesture, builder, shape } = air;
   air.gesture = null;
   air.builder = null;
+  air.done = true;
   if (gesture !== 'ink') return;
-  if (cancelled) { view.redraw(); return; }
+  if (cancelled && !shape) { view.redraw(); return; }
   const points = smoothPoints(airPen.finished.map((p) => {
     const s = reach.toScreen(p);
     const at = view.toPage(s.x, s.y);
@@ -368,7 +455,7 @@ function finishAir(cancelled) {
   const final = new StrokeBuilder({ color: builder.stroke.color, size: builder.stroke.size, erase: builder.stroke.erase, vary: prefs.vary });
   points.forEach(([x, y, t]) => final.add(x, y, t));
   air.strokes += 1;
-  commit(final.stroke);
+  commit(final.stroke, shape || null);
 }
 
 /** Lets go of a stroke that something else has interrupted. */
@@ -376,6 +463,7 @@ function dropAirStroke() {
   if (air.gesture !== 'ink') return;
   air.gesture = null;
   air.builder = null;
+  air.done = true;
   view.redraw();
 }
 
@@ -486,6 +574,7 @@ $('helpBtn').addEventListener('click', () => { $('readout').hidden = !camera.on;
 $('helpClose').addEventListener('click', () => $('help').close());
 $('help').addEventListener('click', (e) => { if (e.target === $('help')) $('help').close(); });
 $('vary').addEventListener('change', (e) => { prefs.vary = e.target.checked; savePrefs(); });
+$('tidy').addEventListener('change', (e) => { prefs.tidy = e.target.checked; savePrefs(); });
 $('showMirror').addEventListener('change', (e) => { prefs.mirror = e.target.checked; mirror.classList.toggle('off', !prefs.mirror); savePrefs(); });
 
 // After a click with a mouse, let go of the button, so the space bar is the pen again.
@@ -528,9 +617,26 @@ refresh();
 showPen();
 setButton('Use my hand', false);
 $('vary').checked = prefs.vary;
+$('tidy').checked = prefs.tidy;
 $('showMirror').checked = prefs.mirror;
 mirror.classList.toggle('off', !prefs.mirror);
 $('welcome').hidden = prefs.met || !book.isEmpty;
+
+// A first visit shows how it works before asking for anything.
+if (!$('welcome').hidden) {
+  const startDemo = () => {
+    if ($('welcome').hidden || stopDemo) return;
+    stopDemo = playDemo({
+      sheet,
+      canvas: $('demoLayer'),
+      cursor: $('demoCursor'),
+      figure: $('demoHand'),
+      avoid: $('welcome'),
+      reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
+  };
+  setTimeout(startDemo, document.getElementById('app-preloader') ? 1100 : 300);
+}
 
 // Someone who wrote by hand last time, and has already allowed the camera, can
 // carry on without asking for it again.

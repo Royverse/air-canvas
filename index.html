@@ -256,11 +256,16 @@
         <canvas id="paperLayer" aria-hidden="true"></canvas>
         <canvas id="inkLayer" role="img" aria-label="Your page"></canvas>
         <canvas id="wetLayer" aria-hidden="true"></canvas>
+        <canvas id="demoLayer" aria-hidden="true"></canvas>
       </div>
+      <figure class="mirror demo" id="demoHand" aria-hidden="true" hidden>
+        <canvas></canvas>
+        <figcaption>Demo</figcaption>
+      </figure>
 
       <section class="welcome" id="welcome" aria-labelledby="welcomeTitle" hidden>
         <h2 id="welcomeTitle">Write in the air</h2>
-        <p>Pinch your thumb and finger together to write. Open them to move. The camera picture stays on your device.</p>
+        <p>Pinch your thumb and finger to write in the air, in front of your camera. Hold still at the end of a shape to tidy it. The picture stays on your device.</p>
         <div class="choices">
           <button type="button" class="main" id="welcomeHand">Use my hand</button>
           <button type="button" class="plain" id="welcomeDraw">Mouse, touch or stylus</button>
@@ -308,6 +313,7 @@
   </div>
 
   <div class="cursor" id="cursor" aria-hidden="true"></div>
+  <div class="cursor" id="demoCursor" aria-hidden="true"></div>
   <p class="unseen" id="announce" role="status"></p>
 
   <dialog id="help" aria-labelledby="helpTitle">
@@ -315,11 +321,13 @@
     <dl>
       <dt>Write</dt><dd>Pinch your thumb and index finger, or hold the space bar while you point.</dd>
       <dt>Move</dt><dd>Open your fingers. You only need small movements: the middle of the camera picture covers the whole page.</dd>
+      <dt>Tidy a shape</dt><dd>Hold still at the end of a line, circle, box or triangle and it is straightened out. Undo brings back the one you drew.</dd>
       <dt>Press a button</dt><dd>Point at it and pinch, or rest on it for a second.</dd>
       <dt>Best results</dt><dd>Sit about an arm’s length away, with light on your hand and not behind you. Larger letters read better.</dd>
       <dt>Without a camera</dt><dd>Draw with a mouse, finger or stylus.</dd>
     </dl>
     <label class="check"><input type="checkbox" id="vary" checked> Thinner lines when moving fast</label>
+    <label class="check"><input type="checkbox" id="tidy" checked> Tidy shapes when the pen rests</label>
     <label class="check"><input type="checkbox" id="showMirror" checked> Show the camera picture</label>
     <p class="small">Pages are saved in this browser. The camera picture is read on your device and never sent or stored.</p>
     <p class="small" id="readout" hidden></p>

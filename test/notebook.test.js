@@ -90,3 +90,17 @@ test('advice fits what is wrong', () => {
   assert.match(cameraProblem({ name: 'NotAllowedError' }), /blocked/);
   assert.match(cameraProblem({ name: 'NotAllowedError' }, false), /https/);
 });
+
+test('a tidied stroke can be undone back to the hand-drawn one, and is saved as a shape', () => {
+  const b = new Notebook();
+  b.add(stroke(1)); b.add(stroke(2));
+  b.tidy({ color: '#123456', size: 6, erase: false, points: [[0, 0, 6], [50, 0, 6]] });
+  assert.equal(b.page.strokes.length, 2);
+  assert.ok(b.page.strokes[1].shape);
+  const c = saved(b);
+  assert.ok(c.page.strokes[1].shape && !c.page.strokes[0].shape);
+  b.undo();
+  assert.equal(b.page.strokes[1].points[0][0], 2);
+  b.redo();
+  assert.ok(b.page.strokes[1].shape);
+});
